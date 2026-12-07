@@ -4289,7 +4289,7 @@ details.fold>summary{font-family:var(--f-serif);font-weight:700}
 .edrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.edrow:last-child{border-bottom:0}
 .ednum{color:var(--muted);font-size:.8rem;min-width:26px;text-align:right}.edw{font-family:var(--f-display);font-size:1.2rem;min-width:110px}
 .edin{max-width:200px;font-family:var(--word)}.edsaid{font-family:var(--word);color:var(--muted)}
-.modal.wide{max-width:980px}
+.modal.wide{max-width:980px}.cc2sum{background:#F4F1FA;border-radius:12px;padding:12px 16px;margin:14px 0 4px}.cc2sumh{display:flex;justify-content:space-between;align-items:center;gap:10px}.cc2sumh h4{margin:0}.cc2sum p{margin:8px 0;line-height:1.5}.cc2sum ul{margin:6px 0 0;padding-left:18px;font-size:.85rem}
 .pill.bad{background:color-mix(in srgb,var(--margin) 14%,var(--surface));color:var(--margin)}.pill.ok{background:var(--green-soft);color:var(--green)}
 table.pdt td{vertical-align:middle}
 
@@ -4973,7 +4973,43 @@ function cc2Zplot(nm){const W=560,H=150,L=120,R=20,X=z=>L+(W-L-R)*(Math.max(-3.2
   [-3,-2,-1,0,1,2,3].forEach(z=>s+=`<line x1="${X(z)}" x2="${X(z)}" y1="8" y2="${H-26}" stroke="var(--line)" ${z===0?'stroke-width="2"':""}/><text x="${X(z)}" y="${H-10}" font-size="11" text-anchor="middle" fill="var(--muted)">${z>0?"+":""}${z}</text>`);
   CC2_ORD.forEach((t,k)=>{const y=30+k*36,z=nm[t][1];s+=`<text x="0" y="${y+4}" font-size="12.5" fill="var(--ink)" font-weight="700">${CC2_T[t]}</text><line x1="${X(0)}" x2="${X(z)}" y1="${y}" y2="${y}" stroke="${CC2_COL[t]}" stroke-width="3"/><circle cx="${X(z)}" cy="${y}" r="7" fill="${CC2_COL[t]}" stroke="var(--ink)" stroke-width="1.5"/><text x="${X(z)+(z>=0?12:-12)}" y="${y+4}" font-size="11.5" font-weight="700" fill="var(--ink)" text-anchor="${z>=0?"start":"end"}">${z.toFixed(2)}</text>`});
   return s+"</svg>"}
-function cc2ResultsTable(raw,nm){return `<div class="tw"><table><thead><tr><th>List</th><th>Raw</th><th>Percentile</th><th>z-score</th><th>Classification</th></tr></thead><tbody>${CC2_ORD.map(t=>`<tr><td><span class="cdot" style="background:${CC2_COL[t]}"></span>${CC2_T[t]}</td><td>${raw[t]}/40</td><td>${nm?nm[t][0]:"–"}</td><td>${nm?nm[t][1].toFixed(2):"–"}</td><td>${nm?cc2Class(nm[t][1]):"–"}</td></tr>`).join("")}</tbody></table></div>`}
+/* ---- CC2 age equivalents + written summary ---- */
+function cc2AgeEq(t,raw){const k=CC2_ORD.indexOf(t),B=CC2.norms,mid=b=>(b.lo+b.hi)/2,p=b=>b.t[raw][k*2];
+  if(p(B[0])<=50) return {lab:"below "+moStr(B[0].lo),m:null};
+  for(let j=1;j<B.length;j++){const p1=p(B[j-1]),p2=p(B[j]);if(p2<=50){const m=Math.round(mid(B[j-1])+(p1===p2?0:(p1-50)/(p1-p2))*(mid(B[j])-mid(B[j-1])));return {lab:"about "+moStr(m),m};}}
+  return {lab:"above "+moStr(B[B.length-1].hi),m:null};}
+function cc2Syl(w){w=w.toLowerCase().replace(/qu/g,"q");let n=(w.replace(/e$/,"").match(/[aeiouyê]+/g)||[]).length;if(/[^aeiou]le$/.test(w))n++;return Math.max(1,n)}
+function cc2Summary(r,name){const nm=r.norm,raw=r.raw,got=new Map(r.seq),nmN=name||"They";
+  const miss=t=>CC2.items.map((w,i)=>[w,i+1]).filter(([w,n])=>CC2.types[n-1]===t&&got.get(n)===false).map(([w])=>w);
+  const notGiven=t=>CC2.items.filter((w,i)=>CC2.types[i]===t&&!got.has(i+1)).length;
+  const list=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
+  const P=[];const ae={};CC2_ORD.forEach(t=>ae[t]=cc2AgeEq(t,raw[t]));
+  const desc=t=>{const lab={r:"regular word reading",i:"irregular word reading",n:"nonword reading"}[t];
+    if(!nm) return `${lab} (${raw[t]}/40) is ${ae[t].lab.startsWith("above")?"beyond the top of the norms":"similar to an average child aged "+ae[t].lab.replace("about ","")}`;
+    const z=nm[t][1],cl=cc2Class(z).toLowerCase(),low=z<-1?"below":z>1?"above":"in";
+    return `${lab} is ${low==="in"?"in the "+(z<-0.67?"low end of the ":"")+"average range":cl} (${nm[t][0]}${["th","st","nd","rd"][(nm[t][0]%10>3||[11,12,13].includes(nm[t][0]%100))?0:nm[t][0]%10]} percentile)`;};
+  const order=CC2_ORD.slice().sort((a,b)=>nm?nm[b][1]-nm[a][1]:raw[b]-raw[a]);
+  let s=`${nmN==="They"?"Their":nmN+"'s"} ${desc(order[0])}. `;
+  s+=`${desc(order[1]).replace(/^./,c=>c.toUpperCase())}, and ${desc(order[2])}.`;
+  if(!nm) s+=` The CC2 is normed for ages 6;0 to 11;5, so these are described against the norms, not scored.`;
+  P.push(s);
+  const mr=miss("r"),mi=miss("i"),mn=miss("n");const out=[];
+  if(mr.length){const first=CC2.items.findIndex((w,i)=>CC2.types[i]==="r"&&got.get(i+1)===false)+1;const earlyOk=CC2.items.slice(0,first-1).filter((w,i)=>CC2.types[i]==="r").length;
+    out.push(mr.length===1?`The only regular word missed was ${mr[0]}.`:`${earlyOk>=8?"The early regular words were all read correctly, and errors started on longer, more complex words: ":"Regular word errors: "}${list(mr)}.`);}
+  if(mn.length){const sh=mn.filter(w=>cc2Syl(w)<2),lg=mn.filter(w=>cc2Syl(w)>=2);
+    out.push(`Nonword errors included ${sh.length?"one-syllable items ("+list(sh)+")":""}${sh.length&&lg.length?" and ":""}${lg.length?"longer items ("+list(lg)+")":""}.`);}
+  if(mi.length) out.push(`Irregular words missed: ${list(mi)}.`);
+  if(out.length) P.push(out.join(" "));
+  if(nm){const pr=cc2Profile(nm);const lowR=nm.r[1]<-1&&nm.r[1]<nm.i[1]&&nm.r[1]<nm.n[1];
+    P.push(lowR?"Regular word reading is the lowest of the three, which doesn't fit a classic surface or phonological profile. The error pattern points to decoding of longer and more complex spelling patterns as the main area to work on.":pr);}
+  const ng=CC2_ORD.map(t=>[t,notGiven(t)]).filter(x=>x[1]);
+  const notes=[`Age equivalents are approximate: the age band where this raw score sits at about the 50th percentile in the Australian norms. ${nm?"Use percentiles for reports.":"Treat them as a rough guide only."}`];
+  if(ng.length) notes.push(`Items not given under the stop rule (5 errors in a row) count as errors: ${ng.map(([t,n])=>n+" "+(n===1?CC2_T[t].toLowerCase().replace(/s$/,""):CC2_T[t].toLowerCase())).join(", ")}.`);
+  return {P,notes,ae};}
+function cc2SummaryText(r,name){const S=cc2Summary(r,name),nm=r.norm;
+  return [`CC2 · ${fmtD(r.d)} · age ${moStr(r.months)}`,...CC2_ORD.map(t=>`${CC2_T[t]}: ${r.raw[t]}/40${nm?`, ${nm[t][0]}th percentile, z ${nm[t][1].toFixed(2)}, ${cc2Class(nm[t][1])}`:""}, age equivalent ${S.ae[t].lab}`),"",...S.P,"",...S.notes.map(n=>"Note: "+n)].join("\n");}
+function cc2SummaryHtml(r,name){const S=cc2Summary(r,name);return `<div class="cc2sum"><div class="cc2sumh"><h4>Summary</h4><button class="btn small" data-act="cc2Copy" data-id="${r.id}">Copy summary</button></div>${S.P.map(p=>`<p>${esc(p)}</p>`).join("")}<ul class="muted">${S.notes.map(n=>`<li>${esc(n)}</li>`).join("")}</ul></div>`;}
+function cc2ResultsTable(raw,nm){return `<div class="tw"><table><thead><tr><th>List</th><th>Raw</th><th>Percentile</th><th>z-score</th><th>Classification</th><th>Age equiv.</th></tr></thead><tbody>${CC2_ORD.map(t=>`<tr><td><span class="cdot" style="background:${CC2_COL[t]}"></span>${CC2_T[t]}</td><td>${raw[t]}/40</td><td>${nm?nm[t][0]:"–"}</td><td>${nm?nm[t][1].toFixed(2):"–"}</td><td>${nm?cc2Class(nm[t][1]):"–"}</td><td>${cc2AgeEq(t,raw[t]).lab}</td></tr>`).join("")}</tbody></table></div>`}
 function cc2View(c){
   const past=(c.cc2s||[]).slice().sort((a,b)=>b.d.localeCompare(a.d));const A=S.cc2&&S.cc2.cid===S.sel?S.cc2:null;
   const pastHtml=past.length?`<section class="panel"><h3>Previous CC2 results</h3>${past.map(r=>`<div class="hrow"><div class="hrow-main"><div class="hrow-title">${fmtD(r.d)} <span class="muted">· age ${moStr(r.months)}</span></div>
@@ -5097,7 +5133,7 @@ function saveDraft(c,kind){if(!c)return;if(kind==="spell"&&S.probe&&S.probe.edit
 function cc2ErrorDetail(A,ro){const errs=A.seq.filter(([n,ok])=>!ok);if(!errs.length)return `<p class="muted">No errors to detail.</p>`;
   return `<div class="edl">${errs.map(([n])=>{const w=CC2.items[n-1],t=CC2.types[n-1];return `<div class="edrow"><span class="ednum">${n}</span><span class="cdot" style="background:${CC2_COL[t]}" title="${CC2_T[t]}"></span><span class="edw">${esc(w)}</span>${gstrip(n,w,mk(A,n),A.ga?.[n],"cc2",ro)}${ro?`<span class="edsaid">${A.said?.[n]?"“"+esc(A.said[n])+"”":""}</span>`:`<input type="text" data-k="cc2s-${n}" value="${esc(A.said?.[n]||"")}" placeholder="what they said" class="edin">`}</div>`}).join("")}</div>`}
 function cc2DetailHtml(r){const presented=new Map(r.seq);
-  return `<h3>CC2 · ${fmtD(r.d)} · age ${moStr(r.months)}</h3>${cc2ResultsTable(r.raw,r.norm)}
+  return `<h3>CC2 · ${fmtD(r.d)} · age ${moStr(r.months)}</h3>${cc2ResultsTable(r.raw,r.norm)}${cc2SummaryHtml(r,cur()&&cur().code)}
   <h4 style="margin:16px 0 6px">Error detail</h4><p class="muted" style="font-size:.85rem;margin:0 0 8px">Struck-through sounds were misread or left out. A red + marks an added sound.</p>${cc2ErrorDetail({seq:r.seq,said:r.said||{},gm:r.gm,gs:r.gs,ga:r.ga},true)}
   <h4 style="margin:16px 0 6px">All items</h4><div class="tw"><table><thead><tr><th>#</th><th>Item</th><th>List</th><th>Result</th><th>Said</th></tr></thead><tbody>${CC2.items.map((w,i)=>{const n=i+1;const t=CC2.types[i];const got=presented.has(n)?presented.get(n):null;return `<tr class="${got===null?"muted":""}"><td>${n}</td><td style="font-family:var(--word)">${esc(w)}</td><td><span class="cdot" style="background:${CC2_COL[t]}"></span>${CC2_T[t].replace(" words","")}</td><td>${got===null?"not presented":got?"✓ correct":"○ incorrect"}</td><td>${esc(r.said?.[n]||"")}</td></tr>`}).join("")}</tbody></table></div>
   ${r.notes?`<h4 style="margin:16px 0 6px">Notes</h4><p>${esc(r.notes)}</p>`:""}`}
@@ -5470,6 +5506,7 @@ document.addEventListener("click",async e=>{
     case"dropProbeDraft":if(!await HOST.confirm("Discard the saved spelling test? Its scoring will be lost."))return;c.draftSpell=null;save();break;
     case"probeDetail":S.modal={type:"probeDetail",id};break;
     case"cc2Detail":S.modal={type:"cc2Detail",id};break;
+    case"cc2Copy":{const r=(c.cc2s||[]).find(x=>x.id===id);if(!r)return;const t=cc2SummaryText(r,c.code);try{await navigator.clipboard.writeText(t);toast("Summary copied")}catch(err){toast("Couldn't copy here. Select the text instead.")}return;}
     case"cc2G":{const [n,i]=id.split("|");captureCC2Said();const A=S.cc2;cycleMark(A,n,Number(i));saveDraft(c,"cc2");break;}
     case"cc2Add":{const [n,i]=id.split("|");captureCC2Said();const A=S.cc2;A.ga=A.ga||{};toggleIn(A.ga,n,Number(i));saveDraft(c,"cc2");break;}
     case"cc2Later":captureCC2Said();saveDraft(c,"cc2");S.cc2=null;toast("Saved. Open it again from Assessment → CC2.");break;
