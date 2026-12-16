@@ -4289,7 +4289,7 @@ details.fold>summary{font-family:var(--f-serif);font-weight:700}
 .edrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}.edrow:last-child{border-bottom:0}
 .ednum{color:var(--muted);font-size:.8rem;min-width:26px;text-align:right}.edw{font-family:var(--f-display);font-size:1.2rem;min-width:110px}
 .edin{max-width:200px;font-family:var(--word)}.edsaid{font-family:var(--word);color:var(--muted)}
-.modal.wide{max-width:980px}.cc2sum{background:#F4F1FA;border-radius:12px;padding:12px 16px;margin:14px 0 4px}.cc2sumh{display:flex;justify-content:space-between;align-items:center;gap:10px}.cc2sumh h4{margin:0}.cc2sum p{margin:8px 0;line-height:1.5}.cc2sum ul{margin:6px 0 0;padding-left:18px;font-size:.85rem}
+.modal.wide{max-width:980px}.cc2-keys{align-self:center;font-size:.78rem;color:var(--muted,#6b7280)}.cc2-keys kbd{font:inherit;border:1px solid currentColor;border-radius:5px;padding:0 5px;margin:0 2px}@media (hover:none) and (pointer:coarse){.cc2-keys{display:none}}.cc2sum{background:#F4F1FA;border-radius:12px;padding:12px 16px;margin:14px 0 4px}.cc2sumh{display:flex;justify-content:space-between;align-items:center;gap:10px}.cc2sumh h4{margin:0}.cc2sum p{margin:8px 0;line-height:1.5}.cc2sum ul{margin:6px 0 0;padding-left:18px;font-size:.85rem}
 .pill.bad{background:color-mix(in srgb,var(--margin) 14%,var(--surface));color:var(--margin)}.pill.ok{background:var(--green-soft);color:var(--green)}
 table.pdt td{vertical-align:middle}
 
@@ -5027,7 +5027,7 @@ function cc2View(c){
    <details style="margin-top:10px" open><summary>Say to the child</summary><p class="stmt" style="margin-top:10px">${esc(CC2_SCRIPT)}</p></details>
    <details style="margin-top:6px" ${S.cc2PickOpen?"open":""}><summary>Scoring buttons: ${esc(cc2Ic().ok)} / ${esc(cc2Ic().no)}</summary>${cc2IconPicker()}</details>
    <details style="margin-top:6px"><summary>How it runs</summary><div class="instr"><ul style="margin-top:8px"><li>Items appear in the official order, 1 to 120. Turn the screen to the child.</li><li>Scoring is disguised so the child can't tell: <b>${esc(cc2Ic().ok)} = correct</b> (right button, or →), <b>${esc(cc2Ic().no)} = incorrect</b> (left button, or ←). Backspace or ↶ undoes. Change the icons below.</li><li>The screen shows only the word and a small item number. No scores, colours or ticks.</li><li>After 5 errors in a row in one list, that list's remaining items are skipped automatically. Testing ends when all three lists stop or all items are read.</li><li>You can type what they said for errors. It's optional.</li><li>Accept regional accent variations. Irregular words must be read with the correct (irregular) pronunciation.</li></ul></div></details>
-   <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">${A&&A.mode==="run"?`<button class="btn primary" data-act="cc2Resume">Resume (item ${cc2State(A.seq).next})</button><button class="btn ghost" data-act="cc2Discard">Discard</button>`:`<button class="btn primary" data-act="cc2Start">Start CC2</button><span class="muted" style="align-self:center;font-size:.9rem">${esc(cc2Ic().ok)} correct · ${esc(cc2Ic().no)} incorrect</span>`}</div></section>${pastHtml}`;
+   <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">${A&&A.mode==="run"?`<button class="btn primary" data-act="cc2Resume">Resume (item ${cc2State(A.seq).next})</button><button class="btn ghost" data-act="cc2Discard">Discard</button>`:`<button class="btn primary" data-act="cc2Start">Start CC2</button><span class="muted" style="align-self:center;font-size:.9rem">${esc(cc2Ic().ok)} correct · ${esc(cc2Ic().no)} incorrect</span><span class="cc2-keys">With a keyboard: <kbd>→</kbd> correct · <kbd>←</kbd> incorrect · <kbd>⌫</kbd> undo</span>`}</div></section>${pastHtml}`;
 }
 function cc2Left(A){const st=cc2State(A.seq);if(!st.next)return 0;let k=0;for(let n=st.next;n<=120;n++)if(!st.stop[CC2.types[n-1]])k++;return k}
 function cc2Run(A){const st=cc2State(A.seq);const n=st.next;if(!n)return"";const left=cc2Left(A),done=A.seq.length,pct=Math.round(done/(done+left)*100);const bud=(S.clients[A.cid]||{}).buddy||"tilly";const t=CC2.types[n-1];const raw=cc2Raw(A.seq);
@@ -5603,12 +5603,15 @@ document.addEventListener("input",e=>{
 });
 function restoreErr(){const d=S.errDraft;if(!d)return;const set=(k,v)=>{const el=document.querySelector(`[data-k="${k}"]`);if(el&&v!=null)el.value=v};set("e-target",d.t);set("e-spelled",d.s);set("e-src",d.src);set("e-date",d.d)}
 const _render=render;render=function(){_render();if(S.tab==="errors")restoreErr()};
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.modal){S.modal=null;render();return}
-  if(e.key==="Escape"&&S.kidFull){S.kidFull=false;render();return}
-  const A=S.cc2;if(!(A&&A.show&&A.mode==="run"))return;const inInput=e.target.matches&&e.target.matches("input,textarea");
+window.document.addEventListener("keydown",e=>{if(!HOST.el.isConnected||!HOST.el.getClientRects().length)return;
+  const tg=(e.composedPath&&e.composedPath()[0])||e.target, outside=!ROOT.contains(tg);
+  if(outside&&tg.matches&&tg.matches("input,textarea,select,[contenteditable]"))return;
+  if(!outside&&e.key==="Escape"&&S.modal){S.modal=null;render();return}
+  if(!outside&&e.key==="Escape"&&S.kidFull){S.kidFull=false;render();return}
+  const A=S.cc2;if(!(A&&A.show&&A.mode==="run"))return;const inInput=tg.matches&&tg.matches("input,textarea");
   const click=(sel)=>{e.preventDefault();document.querySelector(sel)?.click()};
   if(e.key==="ArrowRight")click('[data-act=cc2Mark][data-id="1"]');else if(e.key==="ArrowLeft"&&!inInput)click('[data-act=cc2Mark][data-id="0"]');
-  else if(e.key==="Enter"&&inInput)click('[data-act=cc2Mark][data-id="0"]');else if(e.key==="Backspace"&&!inInput)click('[data-act=cc2Undo]');else if(e.key==="Escape")click('[data-act=cc2Pause]')});
+  else if(e.key==="Enter"&&inInput)click('[data-act=cc2Mark][data-id="0"]');else if(e.key==="Backspace"&&!inInput)click('[data-act=cc2Undo]');else if(e.key==="Escape"&&!outside)click('[data-act=cc2Pause]')});
 /* ===== API for the host app ===== */
 function openClient(pc,tab,ax){
   if(!S.loaded){S.pending=pc;S.pendingTab=tab;S.pendingAx=ax;return}
